@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>간호사 국가시험 MCQ 자동생성 시스템 v2</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500&display=swap');
+  :root {
+    --bg:#f4f6f9; --surface:#ffffff; --surface2:#f0f2f5;
+    --border:#e2e6ec; --accent:#3b6ef8;
+    --recall:#7c3aed; --interp:#0a7c5c; --solve:#e0440e;
+    --amber:#b07d00; --text:#1a1d23; --text2:#6b7280; --text3:#adb5bd;
+    --slot-bg:#fffbea; --slot-border:#f0d060;
+    --r:10px; --rl:14px;
+    --shadow:0 1px 4px rgba(0,0,0,0.07), 0 4px 16px rgba(0,0,0,0.04);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+
+  /* 잠금화면 */
+  #lockScreen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:24px;background:var(--bg);}
+  .lock-box{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:40px 36px;width:100%;max-width:380px;text-align:center;box-shadow:var(--shadow);}
+  .lock-icon{font-size:38px;margin-bottom:16px;}
+  .lock-title{font-size:18px;font-weight:700;margin-bottom:6px;}
+  .lock-sub{font-size:13px;color:var(--text2);margin-bottom:26px;line-height:1.7;}
+  .lock-input{width:100%;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--r);color:var(--text);font-family:'Noto Sans KR',sans-serif;font-size:15px;padding:12px 16px;outline:none;text-align:center;letter-spacing:0.12em;margin-bottom:10px;transition:border-color .2s;}
+  .lock-input:focus{border-color:var(--accent);}
+  .lock-btn{width:100%;padding:12px;border-radius:var(--r);border:none;background:var(--accent);color:#fff;font-family:'Noto Sans KR',sans-serif;font-size:14px;font-weight:600;cursor:pointer;transition:all .2s;}
+  .lock-btn:hover{background:#2d5ce6;}
+  .lock-error{font-size:12px;color:#c0392b;margin-top:10px;background:#fef2f2;border:1px solid #fecaca;padding:8px 12px;border-radius:6px;display:none;}
+  .lock-attempts{font-size:11px;color:var(--text3);margin-top:8px;}
+
+  /* 메인 앱 */
+  #mainApp{display:none;padding:24px 32px;max-width:1300px;margin:0 auto;}
+  h1{font-size:19px;font-weight:700;letter-spacing:-0.02em;}
+  .badge{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent);background:rgba(59,110,248,0.08);border:1px solid rgba(59,110,248,0.2);padding:2px 9px;border-radius:4px;font-weight:500;}
+  .badge-v{background:rgba(224,68,14,0.1);color:var(--solve);border-color:rgba(224,68,14,0.3);}
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);padding:20px;box-shadow:var(--shadow);}
+  .panel-title{font-size:11px;color:var(--text2);letter-spacing:0.08em;text-transform:uppercase;margin-bottom:14px;display:flex;align-items:center;gap:7px;font-weight:600;}
+  .panel-title::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);}
+  .field{margin-bottom:13px;}
+  label{display:block;font-size:12px;color:var(--text2);margin-bottom:5px;font-weight:500;}
+  .slot-tag{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--amber);background:var(--slot-bg);border:1px solid var(--slot-border);padding:1px 5px;border-radius:3px;margin-right:4px;}
+  select,input[type=text]{width:100%;background:#fff;border:1.5px solid var(--border);border-radius:var(--r);color:var(--text);font-family:'Noto Sans KR',sans-serif;font-size:13px;padding:8px 12px;outline:none;transition:border-color .2s;}
+  select:focus,input[type=text]:focus{border-color:var(--accent);}
+  .type-pills{display:flex;gap:6px;flex-wrap:wrap;}
+  .type-pill{font-size:12px;padding:7px 14px;border-radius:8px;border:1.5px solid var(--border);cursor:pointer;background:#fff;font-family:'Noto Sans KR',sans-serif;transition:all .15s;font-weight:400;flex:1;text-align:center;}
+  .type-pill:hover{border-color:#adb5bd;}
+  .type-pill.recall{background:#f5f0ff;border-color:var(--recall);color:var(--recall);font-weight:600;}
+  .type-pill.interp{background:#f0faf6;border-color:var(--interp);color:var(--interp);font-weight:600;}
+  .type-pill.solve{background:#fff5f2;border-color:var(--solve);color:#c03800;font-weight:600;}
+  hr{border:none;border-top:1px solid var(--border);margin:14px 0;}
+  .gen-btn{width:100%;padding:12px;border-radius:var(--r);border:none;background:var(--accent);color:#fff;font-family:'Noto Sans KR',sans-serif;font-size:14px;font-weight:600;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:14px;}
+  .gen-btn:hover{background:#2d5ce6;transform:translateY(-1px);box-shadow:0 4px 12px rgba(59,110,248,0.28);}
+  .gen-btn:disabled{background:var(--surface2);color:var(--text3);cursor:not-allowed;transform:none;box-shadow:none;}
+  .layout{display:grid;grid-template-columns:340px 1fr;gap:18px;align-items:start;}
+  .result-area{display:flex;flex-direction:column;gap:14px;}
+  .result-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);padding:22px;min-height:300px;box-shadow:var(--shadow);}
+  .empty{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:260px;color:var(--text3);gap:10px;}
+  .item-num{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent);margin-bottom:10px;font-weight:500;}
+  .aux-box{background:#f0f6ff;border-left:3px solid var(--accent);border-radius:0 8px 8px 0;padding:11px 15px;margin-bottom:14px;font-size:13px;line-height:1.85;}
+  .stem{font-size:14px;line-height:1.9;margin-bottom:18px;font-weight:500;}
+  .opt{display:flex;align-items:flex-start;gap:10px;padding:11px 14px;border-radius:var(--r);border:1.5px solid var(--border);font-size:13px;line-height:1.6;margin-bottom:8px;background:#fff;}
+  .opt.correct{border-color:#0a7c5c;background:#f0faf6;}
+  .opt-num{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text3);min-width:18px;padding-top:1px;}
+  .opt.correct .opt-num{color:#0a7c5c;font-weight:600;}
+  .correct-mark{margin-left:auto;font-size:11px;color:#0a7c5c;font-family:'JetBrains Mono',monospace;font-weight:600;}
+  .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:14px;padding-top:14px;border-top:1px solid var(--border);}
+  .tag{font-family:'JetBrains Mono',monospace;font-size:10px;padding:3px 7px;border-radius:3px;background:var(--slot-bg);border:1px solid var(--slot-border);color:var(--amber);}
+  .copy-btn{font-size:12px;padding:6px 12px;border-radius:7px;border:1.5px solid var(--border);background:#fff;color:var(--text2);cursor:pointer;font-family:'Noto Sans KR',sans-serif;transition:all .15s;font-weight:500;}
+  .copy-btn:hover{border-color:var(--accent);color:var(--accent);background:#f4f7ff;}
+  .history-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);padding:16px 18px;box-shadow:var(--shadow);}
+  .hist-item{padding:8px 12px;border-radius:var(--r);background:var(--surface2);border:1.5px solid var(--border);font-size:12px;color:var(--text2);cursor:pointer;margin-bottom:6px;transition:all .15s;}
+  .hist-item:hover{border-color:var(--accent);color:var(--text);}
+  .err{background:#fef2f2;border:1px solid #fecaca;color:#c0392b;padding:10px 13px;border-radius:var(--r);font-size:12px;margin-top:10px;display:none;}
+  .skeleton{background:linear-gradient(90deg,#eef0f3 25%,#f8f9fa 50%,#eef0f3 75%);background-size:200% 100%;animation:shimmer 1.2s infinite;border-radius:6px;height:14px;margin-bottom:10px;}
+
+  /* 인지모형 미리보기 */
+  .cog-preview{background:var(--surface2);border:1px solid var(--slot-border);border-radius:var(--r);padding:12px 14px;margin-top:10px;font-size:11px;line-height:1.8;}
+  .cog-title{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--amber);margin-bottom:7px;font-weight:500;}
+  .cog-elem{color:#3b6ef8;}
+  .cog-const{color:#e0440e;}
+
+  @keyframes shimmer{to{background-position:-200% 0;}}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  @media(max-width:800px){.layout{grid-template-columns:1fr;}#mainApp{padding:16px;}}
+</style>
+</head>
+<body>
+
+<!-- 잠금 화면 -->
+<div id="lockScreen">
+  <div class="lock-box">
+    <div class="lock-icon">🔒</div>
+    <div class="lock-title">간호사 국가시험 MCQ 자동생성</div>
+    <div class="lock-sub">연구팀 전용 시스템입니다.<br>비밀번호를 입력해 주세요.</div>
+    <input class="lock-input" type="password" id="pwInput" placeholder="비밀번호 입력" onkeydown="if(event.key==='Enter') checkPw()">
+    <button class="lock-btn" onclick="checkPw()">입력</button>
+    <div class="lock-error" id="lockError">비밀번호가 올바르지 않습니다.</div>
+    <div class="lock-attempts" id="lockAttempts"></div>
+  </div>
+</div>
+
+<!-- 메인 앱 -->
+<div id="mainApp">
+  <div style="border-bottom:1px solid var(--border);padding-bottom:16px;margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;">
+    <div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:5px;">
+        <span class="badge">STEP 3</span>
+        <span class="badge badge-v">v2.0</span>
+        <h1>간호사 국가시험 MCQ 자동생성 시스템</h1>
+      </div>
+      <p style="font-size:12px;color:var(--text2);">인지모형(Element·Constraint) 기반 · 암기형/해석형/문제해결형 · 성인간호학 전용</p>
+    </div>
+    <button onclick="lockApp()" style="font-size:11px;padding:5px 12px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text3);cursor:pointer;font-family:'Noto Sans KR',sans-serif;">잠금</button>
+  </div>
+
+  <div class="layout">
+    <!-- 왼쪽 설정 -->
+    <div class="panel">
+      <div class="panel-title">인지모형 파라미터</div>
+
+      <!-- 질환 선택 -->
+      <div class="field">
+        <label><span class="slot-tag">[DISEASE]</span>질환 선택</label>
+        <select id="disease" onchange="updateCogPreview()">
+          <option value="당뇨병">당뇨병 (Diabetes Mellitus)</option>
+          <option value="심근경색증">심근경색증 (Myocardial Infarction)</option>
+          <option value="폐렴">폐렴 (Pneumonia)</option>
+          <option value="뇌졸중">뇌졸중 (Stroke)</option>
+          <option value="간경화">간경화 (Liver Cirrhosis)</option>
+          <option value="갑상샘항진증">갑상샘항진증 (Hyperthyroidism)</option>
+          <option value="만성신부전">만성신부전 (Chronic Renal Failure)</option>
+          <option value="골절">골절 (Fracture)</option>
+        </select>
+      </div>
+
+      <!-- 문항 유형 -->
+      <div class="field">
+        <label><span class="slot-tag">[ITEM_TYPE]</span>문항 유형 (국시원 분류)</label>
+        <div class="type-pills">
+          <button class="type-pill recall" data-type="암기형" onclick="selectType(this)">암기형<br><span style="font-size:10px;font-weight:400">사실·개념 회상</span></button>
+          <button class="type-pill" data-type="해석형" onclick="selectType(this)">해석형<br><span style="font-size:10px;font-weight:400">자료 해석·이해</span></button>
+          <button class="type-pill" data-type="문제해결형" onclick="selectType(this)">문제해결형<br><span style="font-size:10px;font-weight:400">임상추론·판단</span></button>
+        </div>
+      </div>
+
+      <hr>
+
+      <!-- 추가 조건 -->
+      <div class="field">
+        <label><span class="slot-tag">[CONSTRAINT]</span>추가 조건 (선택)</label>
+        <input type="text" id="extra" placeholder="예: 수술 후 24시간, 고령 환자, 합병증 포함 등">
+      </div>
+
+      <!-- 인지모형 미리보기 -->
+      <div class="cog-preview" id="cogPreview">
+        <div class="cog-title">// 인지모형 구조 (Gierl & Lai, 2012)</div>
+        <div id="cogContent"></div>
+      </div>
+
+      <div class="err" id="errMsg"></div>
+
+      <button class="gen-btn" id="genBtn" onclick="generate()">
+        <span id="genSpinner" style="display:none;width:15px;height:15px;border:2px solid rgba(255,255,255,0.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;"></span>
+        <span id="genTxt">문항 생성</span>
+      </button>
+    </div>
+
+    <!-- 오른쪽 결과 -->
+    <div class="result-area">
+      <div class="result-panel" id="resultPanel">
+        <div class="empty">
+          <div style="font-size:30px;opacity:.25;">✦</div>
+          <div style="font-size:13px;">질환과 문항 유형을 선택하고 생성해 주세요</div>
+        </div>
+      </div>
+      <div id="historyPanel" style="display:none;" class="history-panel">
+        <div class="panel-title">생성 히스토리</div>
+        <div id="historyList" style="max-height:200px;overflow-y:auto;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== API 설정 =====
+const API_KEY = 'YOUR_API_KEY_HERE';
+
+// ===== 인지모형 구조 (Element & Constraint) =====
+const COG_MODELS = {
+  '당뇨병': {
+    elements: [
+      { name: '인구학적 특성', values: '20~70세, 남성/여성, 유병기간 5~20년' },
+      { name: '당뇨 유형', values: '제1형 / 제2형' },
+    ],
+    constraints: {
+      '암기형': [
+        { name: '핵심 개념', values: '인슐린 종류, 저혈당 증상, 식이요법 원칙, HbA1c 정상범위' },
+      ],
+      '해석형': [
+        { name: '혈당 수치', values: '공복혈당 50~600 mg/dL (저혈당 <70, 고혈당 >250)' },
+        { name: '검사결과', values: 'HbA1c 5.5~12%, 소변 케톤체 음성/양성' },
+      ],
+      '문제해결형': [
+        { name: '활력징후', values: '혈압 90/60~180/100, 맥박 50~130, 호흡 12~30' },
+        { name: '혈당', values: '40~600 mg/dL → 저혈당/고혈당/DKA 결정' },
+        { name: '의식수준', values: '명료/혼미/반혼수 → 우선순위 결정' },
+        { name: '동반증상', values: '발한·진전(저혈당) / 다음·다뇨(고혈당) / Kussmaul호흡(DKA)' },
+      ]
+    }
+  },
+  '심근경색증': {
+    elements: [
+      { name: '인구학적 특성', values: '40~75세, 남성(우세)/여성' },
+      { name: '발생 시점', values: '급성 발생 / 입원 후 경과' },
+    ],
+    constraints: {
+      '암기형': [
+        { name: '핵심 개념', values: 'troponin 상승, ST분절 상승, 흉통 양상, 위험인자' },
+      ],
+      '해석형': [
+        { name: '심전도 소견', values: 'ST상승/하강, T파 역전, Q파 출현' },
+        { name: '심장효소', values: 'troponin I 상승, CK-MB 상승, BNP 상승' },
+      ],
+      '문제해결형': [
+        { name: '활력징후', values: '혈압 80/50~160/100, 맥박 40~130, SpO2 88~98%' },
+        { name: '흉통 강도', values: 'NRS 1~10점 → 우선순위 결정' },
+        { name: '심전도+효소 복합', values: 'ST상승+troponin증가 → STEMI 우선처치' },
+        { name: '합병증 징후', values: '심인성 쇼크, 심부전, 부정맥 → 긴급도 결정' },
+      ]
+    }
+  },
+  '폐렴': {
+    elements: [
+      { name: '인구학적 특성', values: '노인(65세 이상) 또는 성인, 면역저하 여부' },
+      { name: '감염 경로', values: '지역사회획득 / 병원획득' },
+    ],
+    constraints: {
+      '암기형': [
+        { name: '핵심 개념', values: '폐렴 원인균, 전형적 증상, 격리 방법, 예방접종' },
+      ],
+      '해석형': [
+        { name: '검사결과', values: 'WBC 상승, CRP 상승, 흉부X선 침윤, 객담배양' },
+        { name: '산소포화도', values: 'SpO2 85~99% → 산소요법 유형 결정' },
+      ],
+      '문제해결형': [
+        { name: '활력징후', values: '체온 38~40℃, 호흡수 24~36회, SpO2 85~95%' },
+        { name: '혈액가스', values: 'PaO2 50~70, PaCO2 35~55, pH 7.30~7.45' },
+        { name: '의식변화', values: '혼돈/기면 → 중증 폐렴 판단' },
+        { name: '호흡음', values: '수포음, 마찰음, 기관지 호흡음 → 중재 결정' },
+      ]
+    }
+  },
+  '뇌졸중': {
+    elements: [
+      { name: '인구학적 특성', values: '50~80세, 남성/여성, 고혈압 병력' },
+      { name: '뇌졸중 유형', values: '허혈성(80%) / 출혈성(20%)' },
+    ],
+    constraints: {
+      '암기형': [
+        { name: '핵심 개념', values: 'FAST 증상, tPA 적응증, 위험인자, GCS 평가' },
+      ],
+      '해석형': [
+        { name: '신경학적 검사', values: 'GCS 3~15점, Kernig/Brudzinski징후' },
+        { name: '영상소견', values: 'CT 출혈/경색 여부, MRI DWI 고신호' },
+      ],
+      '문제해결형': [
+        { name: '활력징후', values: '혈압 160/100~220/130, 맥박 60~110' },
+        { name: '신경학적 상태', values: 'GCS 점수, 동공반응, 편마비 정도' },
+        { name: '발생 후 시간', values: '4.5시간 이내 → tPA 가능 여부' },
+        { name: '두개내압 상승징후', values: 'Cushing triad → 긴급 중재 결정' },
+      ]
+    }
+  },
+  '간경화': {
+    elements: [
+      { name: '인구학적 특성', values: '40~65세, 알코올/B형간염/C형간염 원인' },
+      { name: '간기능 단계', values: 'Child-Pugh A/B/C' },
+    ],
+    constraints: {
+      '암기형': [
+        { name: '핵심 개념', values: '간성뇌증 단계, 복수 기전, 식도정맥류, Child-Pugh' },
+      ],
+      '해석형': [
+        { name: '검사결과', values: 'ALT/AST 상승, 빌리루빈, 알부민, PT연장, 암모니아' },
+        { name: '복부소견', values: '복수 유무, 비장비대, 황달 정도' },
+      ],
+      '문제해결형': [
+        { name: '활력징후', values: '혈압 80/50~120/80, 맥박 90~130 (출혈시)' },
+        { name: '의식수준+암모니아', values: '혼돈+암모니아↑ → 간성뇌증 처치' },
+        { name: '출혈징후', values: '토혈/흑색변 → 식도정맥류 파열 우선처치' },
+        { name: '복수량', values: '복부팽만+호흡곤란 → 복수천자 필요성' },
+      ]
+    }
+  },
+  '갑상샘항진증': {
+    elements: [
+      { name: '인구학적 특성', values: '20~50세, 여성(우세), Graves병 여부' },
+      { name: '치료 단계', values: '진단 초기 / 약물치료 중 / 수술 전후' },
+    ],
+    constraints: {
+      '암기형': [
+        { name: '핵심 개념', values: 'T3/T4/TSH 변화, 주요 증상, 항갑상선제 종류' },
+      ],
+      '해석형': [
+        { name: '검사결과', values: 'T4↑, TSH↓, T3↑ → 항진증 판단' },
+        { name: '전형적 증상', values: '빈맥, 발한, 체중감소, 안구돌출' },
+      ],
+      '문제해결형': [
+        { name: '활력징후', values: '맥박 100~160, 체온 38~40℃, 혈압 상승' },
+        { name: '갑상선 위기 징후', values: '고열+빈맥+의식변화 → 응급처치' },
+        { name: '수술 후 소견', values: '성대마비, 저칼슘혈증(tetany) → 합병증 처치' },
+        { name: '안구돌출 정도', values: '각막노출 → 눈 간호 우선순위' },
+      ]
+    }
+  },
+  '만성신부전': {
+    elements: [
+      { name: '인구학적 특성', values: '40~70세, 당뇨/고혈압 원인' },
+      { name: '투석 여부', values: '투석 전 / 혈액투석 / 복막투석' },
+    ],
+    constraints: {
+      '암기형': [
+        { name: '핵심 개념', values: 'GFR 단계, 투석 적응증, 식이제한 원칙, AVF 관리' },
+      ],
+      '해석형': [
+        { name: '검사결과', values: 'BUN/Cr 상승, K+↑, HCO3-↓, Hb 감소' },
+        { name: '소변량', values: '핍뇨(<400mL/일), 무뇨(<100mL/일)' },
+      ],
+      '문제해결형': [
+        { name: '전해질', values: 'K+ 5.5~7.0 mEq/L → 고칼륨혈증 응급처치' },
+        { name: '활력징후+부종', values: '혈압 160~200/100~120, 폐부종 징후' },
+        { name: '심전도 변화', values: 'T파 텐트형 → 고칼륨혈증 긴급처치' },
+        { name: '투석 접근로', values: 'AVF 진동/잡음 소실 → 혈전 처치' },
+      ]
+    }
+  },
+  '골절': {
+    elements: [
+      { name: '인구학적 특성', values: '노인(70세 이상) 또는 외상 성인' },
+      { name: '골절 부위', values: '대퇴골/척추/요골/발목/늑골' },
+    ],
+    constraints: {
+      '암기형': [
+        { name: '핵심 개념', values: '골절 유형, 석고붕대 간호, 견인 원칙, 합병증 종류' },
+      ],
+      '해석형': [
+        { name: '신체검진', values: '5P(Pain/Pallor/Pulselessness/Paresthesia/Paralysis)' },
+        { name: '영상소견', values: 'X선 골절선, 전위 여부, 개방/폐쇄 여부' },
+      ],
+      '문제해결형': [
+        { name: '신경혈관 상태', values: '맥박소실+냉감+창백 → 구획증후군 응급' },
+        { name: '출혈량', values: '대퇴골 골절 500~2000mL 출혈 → 쇼크 처치' },
+        { name: '지방색전 징후', values: '호흡곤란+점상출혈+혼돈 → 응급처치' },
+        { name: '석고붕대 후', values: '통증 증가+창백 → 구획증후군 우선 사정' },
+      ]
+    }
+  }
+};
+
+// ===== 비밀번호 =====
+let failCount = 0;
+async function hashPw(pw) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pw));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function checkPw() {
+  const pw = document.getElementById('pwInput').value;
+  const hash = await hashPw(pw);
+  const correct = await hashPw('rnrtldnjs');
+  if (hash === correct) {
+    document.getElementById('lockScreen').style.display = 'none';
+    document.getElementById('mainApp').style.display = 'block';
+    sessionStorage.setItem('mcq_unlocked','1');
+    updateCogPreview();
+  } else {
+    failCount++;
+    document.getElementById('lockError').style.display = 'block';
+    document.getElementById('pwInput').value = '';
+    if (failCount >= 5) {
+      document.getElementById('lockAttempts').textContent = '시도 횟수 초과. 잠시 후 다시 시도해 주세요.';
+      document.querySelector('.lock-btn').disabled = true;
+      setTimeout(() => { document.querySelector('.lock-btn').disabled = false; failCount = 0; document.getElementById('lockAttempts').textContent = ''; }, 30000);
+    } else {
+      document.getElementById('lockAttempts').textContent = `시도 ${failCount}/5`;
+    }
+  }
+}
+function lockApp() {
+  sessionStorage.removeItem('mcq_unlocked');
+  document.getElementById('mainApp').style.display = 'none';
+  document.getElementById('lockScreen').style.display = 'flex';
+  document.getElementById('pwInput').value = '';
+}
+window.onload = () => {
+  if (sessionStorage.getItem('mcq_unlocked')) {
+    document.getElementById('lockScreen').style.display = 'none';
+    document.getElementById('mainApp').style.display = 'block';
+    updateCogPreview();
+  }
+};
+
+// ===== 문항 유형 선택 =====
+let selType = '암기형';
+function selectType(btn) {
+  document.querySelectorAll('.type-pill').forEach(p => {
+    p.className = 'type-pill';
+  });
+  const typeMap = { '암기형': 'recall', '해석형': 'interp', '문제해결형': 'solve' };
+  btn.className = `type-pill ${typeMap[btn.dataset.type]}`;
+  selType = btn.dataset.type;
+  updateCogPreview();
+}
+
+// ===== 인지모형 미리보기 =====
+function updateCogPreview() {
+  const disease = document.getElementById('disease')?.value;
+  if (!disease) return;
+  const model = COG_MODELS[disease];
+  if (!model) return;
+  const constraints = model.constraints[selType] || [];
+  let html = '';
+  html += `<div style="margin-bottom:6px"><span style="color:#6b7280;font-size:10px">▸ Elements (변수)</span></div>`;
+  model.elements.forEach(e => {
+    html += `<div style="margin-bottom:3px"><span class="cog-elem">[${e.name}]</span> <span style="color:#6b7280">${e.values}</span></div>`;
+  });
+  html += `<div style="margin:7px 0 5px"><span style="color:#6b7280;font-size:10px">▸ Constraints (제약조건 · ${selType})</span></div>`;
+  constraints.forEach(c => {
+    html += `<div style="margin-bottom:3px"><span class="cog-const">[${c.name}]</span> <span style="color:#6b7280">${c.values}</span></div>`;
+  });
+  document.getElementById('cogContent').innerHTML = html;
+}
+
+// ===== 문항 생성 =====
+let itemCount = 0;
+let historyArr = [];
+
+async function generate() {
+  const disease = document.getElementById('disease').value;
+  const extra = document.getElementById('extra').value;
+  const model = COG_MODELS[disease];
+  const constraints = model.constraints[selType];
+
+  const btn = document.getElementById('genBtn');
+  const spinner = document.getElementById('genSpinner');
+  const genTxt = document.getElementById('genTxt');
+  const errMsg = document.getElementById('errMsg');
+
+  btn.disabled = true;
+  spinner.style.display = 'inline-block';
+  genTxt.textContent = '생성 중...';
+  errMsg.style.display = 'none';
+
+  document.getElementById('resultPanel').innerHTML =
+    [90,70,80,65,75,60,70].map(w => `<div class="skeleton" style="width:${w}%"></div>`).join('');
+
+  // 인지모형 구조를 system prompt에 주입
+  const elemStr = model.elements.map(e => `- [${e.name}]: ${e.values}`).join('\n');
+  const constStr = constraints.map(c => `- [${c.name}]: ${c.values}`).join('\n');
+
+  const typeDesc = {
+    '암기형': '사실적 지식의 회상으로 답할 수 있는 문항. 보조정보(상황박스) 없이 단독 문항줄기로 구성. 오답은 유사 개념 혼동형.',
+    '해석형': '주어진 자료를 해석하여 답하는 문항. 보조정보에 검사결과나 증상을 제시. 오답은 부분 이해형.',
+    '문제해결형': '복수의 임상 데이터를 통합 분석하여 우선적 간호중재를 결정하는 문항. 보조정보에 V/S+Lab+증상 복합 제시 필수. 오답은 우선순위 오류형.'
+  };
+
+  const systemPrompt = `당신은 한국 간호사 국가시험 문항 자동생성 전문가입니다.
+반드시 아래 JSON만 출력하세요. 마크다운이나 설명 없이 JSON만 응답하세요.
+
+{
+  "auxiliaryInfo": "상황박스 내용 (암기형은 빈 문자열, 해석형/문제해결형은 구체적 수치 포함)",
+  "stem": "문항줄기 (끝에 물음표)",
+  "options": ["내용1","내용2","내용3","내용4","내용5"],
+  "correctIndex": 0,
+  "usedElements": {"사용된Element명": "실제값"},
+  "usedConstraints": {"사용된Constraint명": "실제값"}
+}
+
+문항 유형 정의 (국시원 분류체계):
+${typeDesc[selType]}
+
+인지모형 구조 (Gierl & Lai, 2012):
+[Elements - 문항마다 변경 가능한 변수]
+${elemStr}
+
+[Constraints - 정답을 결정하는 핵심 변수 (${selType})]
+${constStr}
+
+생성 규칙:
+1. 5지선다 최선답형, 실제 간호사 국가시험 수준
+2. Elements에서 값을 선택하여 문항 맥락 구성
+3. Constraints의 수치/상태를 반드시 활용하여 정답 결정
+4. correctIndex는 0~4
+5. 오답 4개는 그럴듯하게 구성 (${selType === '문제해결형' ? '우선순위 오류, 유사 중재' : selType === '해석형' ? '부분 이해, 유사 소견' : '유사 개념, 반대 개념'})
+6. usedElements와 usedConstraints에 실제 사용한 값 명시`;
+
+  const userPrompt = `질환: ${disease}
+문항유형: ${selType}
+${extra ? '추가 조건: ' + extra : ''}
+
+위 인지모형 구조에 근거하여 ${disease} ${selType} MCQ 1문항을 생성하세요.`;
+
+  try {
+    const res = await fetch('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ systemPrompt, userPrompt })
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    const item = JSON.parse(data.content[0].text.replace(/```json|```/g,'').trim());
+    itemCount++;
+    renderItem(item, disease);
+    addHistory(item, disease);
+  } catch(e) {
+    document.getElementById('resultPanel').innerHTML = `
+      <div class="empty">
+        <div style="font-size:28px;opacity:.4;">⚠</div>
+        <div style="color:var(--solve);font-size:13px;">오류: ${e.message}</div>
+      </div>`;
+  } finally {
+    btn.disabled = false;
+    spinner.style.display = 'none';
+    genTxt.textContent = '문항 생성';
+  }
+}
+
+function renderItem(item, disease) {
+  const typeColors = {
+    '암기형': { bg:'#f5f0ff', border:'#7c3aed', text:'#5b21b6' },
+    '해석형': { bg:'#f0faf6', border:'#0a7c5c', text:'#076648' },
+    '문제해결형': { bg:'#fff5f2', border:'#e0440e', text:'#c03800' }
+  };
+  const c = typeColors[selType];
+
+  document.getElementById('resultPanel').innerHTML = `
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="font-size:11px;padding:3px 8px;border-radius:4px;font-weight:600;background:${c.bg};color:${c.text};border:1px solid ${c.border};">${selType}</span>
+          <span style="font-size:11px;color:var(--text3);">성인간호학 · ${disease}</span>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button class="copy-btn" onclick="copyText()" id="copyTextBtn">📋 텍스트 복사</button>
+          <button class="copy-btn" onclick="copyExcel()" id="copyExcelBtn">📊 엑셀 복사</button>
+        </div>
+      </div>
+      <div class="item-num">문항 #${String(itemCount).padStart(3,'0')}</div>
+      ${item.auxiliaryInfo ? `<div class="aux-box">${item.auxiliaryInfo.replace(/\n/g,'<br>')}</div>` : ''}
+      <div class="stem">${item.stem}</div>
+      <div>${item.options.map((opt,i) => `
+        <div class="opt${i===item.correctIndex?' correct':''}">
+          <span class="opt-num">${i+1}</span>
+          <span style="flex:1">${opt}</span>
+          ${i===item.correctIndex ? '<span class="correct-mark">✓ 정답</span>' : ''}
+        </div>`).join('')}
+      </div>
+      <div class="tags">
+        ${Object.entries(item.usedElements||{}).map(([k,v]) => `<span class="tag" style="border-color:#93c5fd;background:#eff6ff;color:#1d4ed8">[E] ${k}: ${v}</span>`).join('')}
+        ${Object.entries(item.usedConstraints||{}).map(([k,v]) => `<span class="tag" style="border-color:#fca5a5;background:#fef2f2;color:#b91c1c">[C] ${k}: ${v}</span>`).join('')}
+      </div>
+    </div>`;
+  window._currentItem = { item, disease };
+}
+
+function addHistory(item, disease) {
+  historyArr.unshift({ item, disease, type: selType, num: itemCount });
+  if (historyArr.length > 8) historyArr.pop();
+  document.getElementById('historyPanel').style.display = 'block';
+  const typeColors = { '암기형':'#7c3aed', '해석형':'#0a7c5c', '문제해결형':'#e0440e' };
+  document.getElementById('historyList').innerHTML = historyArr.map((h,i) => `
+    <div class="hist-item" onclick="loadHistory(${i})">
+      <div style="display:flex;gap:6px;margin-bottom:3px;">
+        <span style="font-size:10px;padding:1px 6px;border-radius:3px;color:${typeColors[h.type]};border:1px solid ${typeColors[h.type]};background:${typeColors[h.type]}18">${h.type}</span>
+        <span style="font-size:10px;color:var(--text3);">${h.disease} · #${String(h.num).padStart(3,'0')}</span>
+      </div>
+      <div style="color:var(--text)">${(h.item.stem||'').slice(0,52)}${(h.item.stem||'').length>52?'…':''}</div>
+    </div>`).join('');
+}
+
+function loadHistory(i) {
+  const h = historyArr[i];
+  selType = h.type; itemCount = h.num;
+  renderItem(h.item, h.disease);
+}
+
+function buildPlainText(item, disease) {
+  const num = String(itemCount).padStart(3,'0');
+  const lines = [];
+  lines.push(`[문항 #${num}] 성인간호학 · ${disease} · ${selType}`);
+  lines.push('');
+  if (item.auxiliaryInfo) { lines.push('【보조정보】'); lines.push(item.auxiliaryInfo); lines.push(''); }
+  lines.push(item.stem); lines.push('');
+  item.options.forEach((opt,i) => lines.push(`${i+1}. ${opt}${i===item.correctIndex?' ← 정답':''}`));
+  lines.push(''); lines.push(`정답: ${item.correctIndex+1}번`);
+  if (item.usedElements) {
+    lines.push(''); lines.push('【사용된 Element】');
+    Object.entries(item.usedElements).forEach(([k,v]) => lines.push(`[E] ${k}: ${v}`));
+  }
+  if (item.usedConstraints) {
+    lines.push(''); lines.push('【사용된 Constraint】');
+    Object.entries(item.usedConstraints).forEach(([k,v]) => lines.push(`[C] ${k}: ${v}`));
+  }
+  return lines.join('\n');
+}
+
+function buildExcelText(item, disease) {
+  const num = String(itemCount).padStart(3,'0');
+  const elems = Object.entries(item.usedElements||{}).map(([k,v])=>`[E]${k}:${v}`).join(' / ');
+  const consts = Object.entries(item.usedConstraints||{}).map(([k,v])=>`[C]${k}:${v}`).join(' / ');
+  const cols = [`#${num}`, '성인간호학', disease, selType, item.auxiliaryInfo||'', item.stem, ...item.options, String(item.correctIndex+1), elems, consts];
+  return cols.join('\t');
+}
+
+function copyText() {
+  if (!window._currentItem) return;
+  const { item, disease } = window._currentItem;
+  navigator.clipboard.writeText(buildPlainText(item, disease)).then(() => {
+    const btn = document.getElementById('copyTextBtn');
+    if(btn){btn.textContent='✓ 복사됨';setTimeout(()=>btn.textContent='📋 텍스트 복사',1500);}
+  });
+}
+
+function copyExcel() {
+  if (!window._currentItem) return;
+  const { item, disease } = window._currentItem;
+  navigator.clipboard.writeText(buildExcelText(item, disease)).then(() => {
+    const btn = document.getElementById('copyExcelBtn');
+    if(btn){btn.textContent='✓ 복사됨';setTimeout(()=>btn.textContent='📊 엑셀 복사',1500);}
+  });
+}
+</script>
+</body>
+</html>
